@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState } from "react";
-import { AGENTS, CALLS, DNC, KNOWLEDGE, LEAD_POOL, LISTS, NUMBERS, RUNS, WORKSPACES } from "@/data/sample";
+import { AGENTS, AGENT_TEMPLATES, CALLS, DNC, KNOWLEDGE, LEAD_POOL, LISTS, NUMBERS, RUNS, WORKSPACES } from "@/data/sample";
 
 // In-memory demo store. Everything resets on reload; Phase 2 moves this to the database.
 const Ctx = createContext(null);
@@ -15,17 +15,26 @@ export function StoreProvider({ children }) {
   const [knowledge] = useState(KNOWLEDGE);
   const [calls] = useState(CALLS);
   const [toast, setToast] = useState(null);
+  const [recent, setRecent] = useState([
+    { kind: "Agent", label: "Let's Go Bahama Booking", detail: "Inbound and outbound", to: "/agents/agt_booking" },
+    { kind: "Call run", label: "Real estate follow-up", detail: "Running", to: "/runs" },
+    { kind: "Lead list", label: "Nassau restaurants", detail: "8 leads", to: "/leads/lists" },
+    { kind: "Agent", label: "Island Agent Outreach", detail: "Outbound", to: "/agents/agt_outreach" },
+  ]);
 
   const api = useMemo(() => {
     const notify = (msg) => { setToast(msg); clearTimeout(window.__toast); window.__toast = setTimeout(() => setToast(null), 2800); };
     return {
       notify,
       saveAgent: (agent) => { setAgents((a) => a.map((x) => (x.id === agent.id ? { ...agent, edited: new Date().toISOString() } : x))); notify("Agent saved"); },
-      createAgent: (name) => {
+      createAgent: (name, templateKey = "outreach") => {
         const id = `agt_${Date.now()}`;
-        setAgents((a) => [...a, { ...AGENTS[1], id, name, status: "draft", phone: null, edited: new Date().toISOString() }]);
+        const t = AGENT_TEMPLATES.find((x) => x.key === templateKey) || AGENT_TEMPLATES[1];
+        const base = AGENTS.find((a) => a.id === t.from) || AGENTS[1];
+        setAgents((a) => [...a, { ...base, id, name, direction: t.direction, prompt: t.prompt || base.prompt, welcome: t.welcome || base.welcome, status: "draft", phone: null, edited: new Date().toISOString() }]);
         return id;
       },
+      visit: (item) => setRecent((r) => [item, ...r.filter((x) => x.to !== item.to || x.label !== item.label)].slice(0, 6)),
       addList: (name, source, newLeads) => {
         const id = `lst_${Date.now()}`;
         setLeads((all) => {
@@ -44,7 +53,7 @@ export function StoreProvider({ children }) {
     };
   }, []);
 
-  const value = { workspace, agents, leads, lists, runs, dnc, numbers, knowledge, calls, toast, ...api };
+  const value = { recent, workspace, agents, leads, lists, runs, dnc, numbers, knowledge, calls, toast, ...api };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import CommandMenu from "@/components/CommandMenu";
+import { PLAN } from "@/data/sample";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, Bot, BookOpen, ChevronsUpDown, Check, History, Home, ListChecks, Menu, Phone, PhoneOutgoing, Search, Settings, X } from "lucide-react";
+import { ArrowRight, BarChart3, Bot, BookOpen, ChevronsUpDown, Check, History, Home, ListChecks, Menu, Phone, PhoneOutgoing, Search, Settings, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
 import { WORKSPACES } from "@/data/sample";
@@ -49,9 +51,28 @@ function Workspace() {
   );
 }
 
+function SearchButton({ onOpen }) {
+  return (
+    <button onClick={onOpen} className="flex h-9 w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-2.5 text-sm text-zinc-400 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900">
+      <Search className="h-4 w-4" /><span className="flex-1 text-left">Search</span>
+      <kbd className="rounded border border-zinc-200 bg-zinc-50 px-1.5 text-[11px] text-zinc-500">Ctrl K</kbd>
+    </button>
+  );
+}
+
+function Meter({ label, used, total, fmt }) {
+  const pct = Math.min(100, Math.round((used / total) * 100));
+  return (
+    <div>
+      <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">{label}</span><span className="num text-zinc-900">{fmt(used)} <span className="text-zinc-400">/ {fmt(total)}</span></span></div>
+      <div className="mt-1 h-1 overflow-hidden rounded-full bg-zinc-200"><div className={cn("h-full rounded-full", pct > 85 ? "bg-warning" : "bg-zinc-900")} style={{ width: `${pct}%` }} /></div>
+    </div>
+  );
+}
+
 function Nav({ onNavigate }) {
   return (
-    <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3">
+    <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
       {NAV.map((section, i) => (
         <div key={i}>
           {section.group && <div className="mb-1 px-2 text-[11px] font-medium uppercase tracking-wide text-zinc-500">{section.group}</div>}
@@ -76,14 +97,18 @@ function Nav({ onNavigate }) {
 }
 
 function SidebarFooter() {
-  const { calls } = useStore();
+  const { calls, notify } = useStore();
   const spend = calls.reduce((t, c) => t + c.cost, 0);
+  const minutes = calls.reduce((t, c) => t + c.seconds, 0) / 60;
   return (
-    <div className="space-y-2 border-t border-zinc-200 p-3">
-      <div className="rounded-md border border-zinc-200 bg-white px-2.5 py-2">
-        <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">Calling engine</span><span className="font-medium">Vapi</span></div>
-        <div className="mt-1 flex items-center justify-between text-xs"><span className="text-zinc-500">This month</span><span className="num">${spend.toFixed(2)}</span></div>
+    <div className="space-y-2.5 border-t border-zinc-200 p-3">
+      <div className="space-y-2 px-1">
+        <Meter label="Minutes" used={minutes} total={PLAN.minutes} fmt={(v) => Math.round(v)} />
+        <Meter label="Spend" used={spend} total={PLAN.budget} fmt={(v) => `$${v.toFixed(2)}`} />
       </div>
+      <button onClick={() => notify("Billing opens in Phase 4")} className="flex h-8 w-full items-center justify-between rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800">
+        <span>Add credit <span className="ml-1 rounded bg-white/15 px-1.5 text-xs">{PLAN.name}</span></span><ArrowRight className="h-4 w-4" />
+      </button>
       <div className="flex items-center gap-2 px-1">
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold">G</span>
         <span className="min-w-0 flex-1 truncate text-xs text-zinc-600">Graham · Admin</span>
@@ -94,7 +119,13 @@ function SidebarFooter() {
 
 export default function Shell() {
   const [open, setOpen] = useState(false);
+  const [cmd, setCmd] = useState(false);
   const { toast } = useStore();
+  useEffect(() => {
+    const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmd((v) => !v); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const { pathname } = useLocation();
   const editor = /^\/agents\/[^/]+$/.test(pathname);
   return (
@@ -108,6 +139,7 @@ export default function Shell() {
           <div className="space-y-3 px-3 pb-1 pt-4">
             <BrandMark className="px-1" />
             <Workspace />
+            <SearchButton onOpen={() => setCmd(true)} />
           </div>
           <Nav />
           <SidebarFooter />
@@ -119,6 +151,7 @@ export default function Shell() {
               <div className="space-y-3 px-3 pb-1 pt-4">
                 <div className="flex items-center justify-between"><BrandMark className="px-1" /><button aria-label="Close menu" onClick={() => setOpen(false)} className="rounded p-1 text-zinc-500 hover:bg-zinc-100"><X className="h-4 w-4" /></button></div>
                 <Workspace />
+                <SearchButton onOpen={() => { setOpen(false); setCmd(true); }} />
               </div>
               <Nav onNavigate={() => setOpen(false)} />
               <SidebarFooter />
@@ -129,12 +162,14 @@ export default function Shell() {
           <div className="flex h-12 items-center gap-3 border-b border-zinc-200 px-4 lg:hidden">
             <button aria-label="Open menu" onClick={() => setOpen(true)} className="rounded p-1.5 text-zinc-600 hover:bg-zinc-100"><Menu className="h-5 w-5" /></button>
             <BrandMark />
+            <button aria-label="Search" onClick={() => setCmd(true)} className="ml-auto rounded p-1.5 text-zinc-600 hover:bg-zinc-100"><Search className="h-5 w-5" /></button>
           </div>
           <div className={cn("min-h-0 flex-1", editor ? "overflow-y-auto xl:overflow-hidden" : "overflow-y-auto")}>
             <Outlet />
           </div>
         </main>
       </div>
+      <CommandMenu open={cmd} onOpenChange={setCmd} />
       {toast && (
         <div role="status" className="fixed bottom-4 right-4 z-50 rounded-md border border-zinc-200 bg-zinc-900 px-3 py-2 text-sm text-white shadow-lg">{toast}</div>
       )}

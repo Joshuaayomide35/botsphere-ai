@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ListChecks, Plus } from "lucide-react";
+import { ListChecks, Plus, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { FilterButton, SortHead, useSort } from "@/components/TableKit";
 import { PageBody, PageHeader } from "@/components/Page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -10,34 +12,46 @@ import { useStore } from "@/lib/store";
 import { fmtDate, fmtPhone } from "@/lib/format";
 
 export default function LeadLists() {
-  const { lists, leads, dnc, calls, runs } = useStore();
+  const { lists, leads, dnc, calls, runs, visit } = useStore();
   const [open, setOpen] = useState(null);
+  const [q, setQ] = useState("");
+  const [source, setSource] = useState("all");
   const dncSet = new Set(dnc.map((d) => d.phone));
   const byId = new Map(leads.map((l) => [l.id, l]));
   const lastCall = (leadId) => calls.find((c) => c.lead === leadId);
   const list = lists.find((l) => l.id === open);
+  const rows = lists.filter((l) => (source === "all" || l.source === source) && l.name.toLowerCase().includes(q.toLowerCase()));
+  const { sorted, sort, toggle } = useSort(rows, { key: "created", dir: "desc" }, { size: (l) => l.leadIds.length });
 
   return (
     <>
       <PageHeader title="Lead lists" icon={ListChecks} actions={<Button asChild><Link to="/leads/find"><Plus /> Find leads</Link></Button>} />
-      <PageBody>
+      <PageBody className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-400" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by list name" className="pl-8" />
+          </div>
+          <FilterButton label="Source" value={source} onChange={setSource} options={[...new Set(lists.map((l) => l.source))].map((v) => ({ value: v, label: v }))} />
+          <span className="ml-auto text-sm text-zinc-500">{rows.length} {rows.length === 1 ? "list" : "lists"}</span>
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>List name</TableHead>
+              <SortHead label="List name" k="name" sort={sort} toggle={toggle} />
               <TableHead>Source</TableHead>
-              <TableHead>Leads</TableHead>
+              <SortHead label="Leads" k="size" sort={sort} toggle={toggle} />
               <TableHead>Do not call</TableHead>
               <TableHead>Used in</TableHead>
-              <TableHead>Created</TableHead>
+              <SortHead label="Created" k="created" sort={sort} toggle={toggle} />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {lists.map((l) => {
+            {sorted.map((l) => {
               const used = runs.filter((r) => r.list === l.id);
               const blocked = l.leadIds.filter((id) => dncSet.has(byId.get(id)?.phone)).length;
               return (
-                <TableRow key={l.id} className="cursor-pointer" onClick={() => setOpen(l.id)}>
+                <TableRow key={l.id} className="cursor-pointer" onClick={() => { setOpen(l.id); visit({ kind: "Lead list", label: l.name, detail: `${l.leadIds.length} leads`, to: "/leads/lists" }); }}>
                   <TableCell className="font-medium">{l.name}</TableCell>
                   <TableCell><Tag>{l.source}</Tag></TableCell>
                   <TableCell className="num">{l.leadIds.length}</TableCell>

@@ -292,3 +292,22 @@ for (const c of CALLS.filter((x) => x.outcome === "do_not_call")) {
 }
 export { CITIES, TYPES };
 export const COUNTRIES = ["Bahamas", "United States", "Turks and Caicos", "Jamaica", "Barbados"];
+
+export const PLAN = { name: "Pilot", minutes: 500, budget: 50 };
+
+const FOLLOWUP_PROMPT = `You call people back who called Let's Go Bahamas and could not get through.
+Open by saying you are an AI assistant for Let's Go Bahamas returning their call.
+Ask how you can help, then book, move or cancel a trip using your tools. Keep replies short.
+If they ask not to be called again, add them to the do-not-call list and end the call.`;
+
+const REMINDER_PROMPT = `You call customers the day before their booking to confirm it.
+Open by saying you are an AI assistant for Let's Go Bahamas calling about tomorrow's booking.
+Read back the service, date and time. If they need to change it, use reschedule_appointment.
+If they cancel, use cancel_appointment and thank them. Keep the call under one minute.`;
+
+export const AGENT_TEMPLATES = [
+  { key: "booking", name: "Inbound booking line", detail: "Answers calls, checks the calendar and books, moves or cancels trips.", direction: "Inbound and outbound", from: "agt_booking" },
+  { key: "outreach", name: "Business outreach", detail: "Calls a lead list and books a short demo with the owner or manager.", direction: "Outbound", from: "agt_outreach" },
+  { key: "followup", name: "Missed-call follow-up", detail: "Calls back people whose call was missed and books them in.", direction: "Outbound", prompt: FOLLOWUP_PROMPT, welcome: "Hi, this is an AI assistant for Let's Go Bahamas returning your call. How can I help?" },
+  { key: "reminder", name: "Booking reminders", detail: "Calls the day before to confirm, move or cancel a booking.", direction: "Outbound", prompt: REMINDER_PROMPT, welcome: "Hi, this is an AI assistant for Let's Go Bahamas calling about your booking tomorrow." },
+];

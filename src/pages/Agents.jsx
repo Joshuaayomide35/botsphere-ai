@@ -9,7 +9,8 @@ import { Status, Tag } from "@/components/ui/status";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
-import { VOICES } from "@/data/sample";
+import { AGENT_TEMPLATES, VOICES } from "@/data/sample";
+import { cn } from "@/lib/utils";
 import { fmtDateTime, fmtPhone } from "@/lib/format";
 
 export function VoiceChip({ id }) {
@@ -28,6 +29,7 @@ export default function Agents() {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [tpl, setTpl] = useState("outreach");
   const nav = useNavigate();
   const rows = agents.filter((a) => a.name.toLowerCase().includes(q.toLowerCase()));
 
@@ -88,13 +90,21 @@ export default function Agents() {
         </Table>
       </PageBody>
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogTitle>Create agent</DialogTitle>
-          <DialogDescription>Starts from the outreach template. You can change everything in the editor.</DialogDescription>
+          <DialogDescription>Pick a template to start from. You can change everything in the editor.</DialogDescription>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {AGENT_TEMPLATES.map((t) => (
+              <button key={t.key} onClick={() => setTpl(t.key)} className={cn("rounded-md border px-3 py-2 text-left", tpl === t.key ? "border-zinc-900 bg-zinc-50" : "border-zinc-200 hover:bg-zinc-50")}>
+                <div className="text-sm font-medium">{t.name}</div>
+                <div className="text-xs text-zinc-500">{t.direction}</div>
+              </button>
+            ))}
+          </div>
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Agent name, e.g. Restaurant outreach" />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setCreating(false)}>Cancel</Button>
-            <Button disabled={!name.trim()} onClick={() => { const id = createAgent(name.trim()); setCreating(false); setName(""); nav(`/agents/${id}`); }}>Create agent</Button>
+            <Button disabled={!name.trim()} onClick={() => { const id = createAgent(name.trim(), tpl); setCreating(false); setName(""); nav(`/agents/${id}`); }}>Create agent</Button>
           </div>
         </DialogContent>
       </Dialog>

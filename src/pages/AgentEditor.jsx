@@ -26,11 +26,11 @@ const TEST_SCRIPT = [
 
 export default function AgentEditor() {
   const { id } = useParams();
-  const { agents, saveAgent, knowledge } = useStore();
+  const { agents, saveAgent, knowledge, visit } = useStore();
   const original = agents.find((a) => a.id === id);
   const [a, setA] = useState(original);
   const [test, setTest] = useState([]);
-  useEffect(() => setA(original), [id]);
+  useEffect(() => { setA(original); if (original) visit({ kind: "Agent", label: original.name, detail: original.direction, to: `/agents/${original.id}` }); }, [id]);
   if (!a) return <div className="p-6 text-sm text-zinc-500">This agent does not exist. <Link className="text-brand-700 underline" to="/agents">Back to agents</Link></div>;
 
   const set = (k, v) => setA((x) => ({ ...x, [k]: v }));

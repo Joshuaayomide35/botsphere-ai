@@ -119,7 +119,7 @@ function RunDetail({ run, onClose }) {
 }
 
 export default function CallRuns() {
-  const { runs, agents, lists, calls, setRunStatus } = useStore();
+  const { runs, agents, lists, calls, setRunStatus, visit } = useStore();
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(null);
   return (
@@ -144,7 +144,7 @@ export default function CallRuns() {
               const rc = calls.filter((c) => c.run === r.id);
               const [tone, label] = TONE[r.status];
               return (
-                <TableRow key={r.id} className="cursor-pointer" onClick={() => setOpen(r)}>
+                <TableRow key={r.id} className="cursor-pointer" onClick={() => { setOpen(r); visit({ kind: "Call run", label: r.name, detail: r.status[0].toUpperCase() + r.status.slice(1), to: "/runs" }); }}>
                   <TableCell className="whitespace-nowrap font-medium">{r.name}</TableCell>
                   <TableCell><Status tone={tone}>{label}</Status></TableCell>
                   <TableCell className="whitespace-nowrap text-zinc-600">{agents.find((a) => a.id === r.agent)?.name}</TableCell>
